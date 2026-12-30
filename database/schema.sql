@@ -284,6 +284,11 @@ CREATE INDEX order_items_order_idx
 CREATE INDEX order_items_product_idx
   ON order_items (product_id);
 
+-- Impede mais de um pagamento ativo para o mesmo pedido.
+CREATE UNIQUE INDEX payments_one_active_per_order_unique
+  ON payments (order_id)
+  WHERE status IN ('pending', 'processing');
+
 CREATE INDEX payments_order_idx
   ON payments (order_id);
 

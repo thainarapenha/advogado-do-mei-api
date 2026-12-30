@@ -131,10 +131,24 @@ export const updatePaymentAttempt = async (client, attemptId, updates) => {
 
 export const findPaymentByIdAndCustomerId = async (paymentId, customerId) => {
   const query = `
-    SELECT p.*
+    SELECT
+      p.id,
+      p.order_id,
+      p.provider,
+      p.payment_method,
+      p.status,
+      p.amount,
+      p.currency,
+      p.checkout_url,
+      p.pix_code,
+      p.expires_at,
+      p.paid_at,
+      p.created_at,
+      p.updated_at
     FROM payments p
     INNER JOIN orders o ON o.id = p.order_id
-    WHERE p.id = $1 AND o.customer_id = $2
+    WHERE p.id = $1
+      AND o.customer_id = $2
   `
 
   return database.query(query, [paymentId, customerId])
