@@ -163,6 +163,7 @@ CREATE TABLE payments (
   amount NUMERIC(10, 2) NOT NULL,
   currency CHAR(3) NOT NULL DEFAULT 'BRL',
   checkout_url TEXT,
+  pix_code TEXT,
   expires_at TIMESTAMPTZ,
   paid_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -282,6 +283,11 @@ CREATE INDEX order_items_order_idx
 
 CREATE INDEX order_items_product_idx
   ON order_items (product_id);
+
+-- Impede mais de um pagamento ativo para o mesmo pedido.
+CREATE UNIQUE INDEX payments_one_active_per_order_unique
+  ON payments (order_id)
+  WHERE status IN ('pending', 'processing');
 
 CREATE INDEX payments_order_idx
   ON payments (order_id);
