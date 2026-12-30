@@ -1,4 +1,4 @@
-# between-pages-api
+# advogado-do-mei-api
 
 
 <div align="center">Node.js | JavaScript | Express | PostgreSQL | JWT | bcrypt | REST API</div>
@@ -16,22 +16,19 @@
 - [x] Consultar dados do cliente autenticado
 - [x] Atualizar dados cadastrais do cliente
 
-### Livros
-- [x] Lista livros disponíveis
-- [x] Consulta detalhes de um livro por ID
-- [x] Lista livros por categoria
-- [x] Associar livros às categorias
-- [x] Identificar livros em pré-venda
-- [x] Identificar livros em lançamento
-- [x] Identificar livros em promoção
+### Produtos digitais
+- [x] Lista produtos digitais ativos
+- [x] Consulta detalhes de um produto por ID
+- [x] Lista produtos por categoria
+- [x] Filtra produtos por tipo e faixa de preço
+- [x] Associa produtos às categorias
 
 ### Pedidos
 - [x] Cria pedidos vinculados ao cliente autenticado
 - [x] Calcula o valor total da compra
 - [x] Registra os itens do pedido
-- [x] Armazena informações dos livros nos itens do pedido
-- [x] Valida disponibilidade de estoque
-- [x] Valida os livros e quantidades informados
+- [x] Armazena snapshots dos produtos nos itens do pedido
+- [x] Valida os produtos e quantidades informados
 - [x] Consulta detalhes de um pedido
 - [x] Consulta pedidos do cliente autenticado
 - [x] Restringe a consulta de pedidos ao respectivo cliente
@@ -58,12 +55,12 @@
 | GET | `/health` | Verifica a disponibilidade da API |
 | GET | `/ready` | Verifica se a API está pronta e conectada ao banco de dados |
 
-### Livros
+### Produtos
 
 | Método | Rota | Descrição |
 | :---: | :--- | :--- |
-| GET | `/books` | Lista os livros disponíveis |
-| GET | `/books/:id` | Consulta os detalhes de um livro |
+| GET | `/products` | Lista os produtos digitais disponíveis |
+| GET | `/products/:id` | Consulta os detalhes de um produto |
 
 ### Categorias
 
@@ -123,20 +120,31 @@ As rotas públicas de catálogo e cadastro/login não exigem autenticação.
 
 O pedido deve ser enviado com os itens e quantidades desejados. O cliente é identificado pelo token JWT, não por um ID informado pelo frontend.
 
-> A estrutura exata do corpo da requisição deve ser documentada conforme a validação implementada no endpoint.
+O pedido é criado com status `pending`. O preço é calculado pela API a partir dos produtos ativos.
+
+```json
+{
+  "items": [
+    {
+      "product_id": 1,
+      "quantity": 1
+    }
+  ]
+}
+```
 
 ##  Instalando e Executando
 
 Clonando o repositório:
 
 ```bash
-git clone https://github.com/thainarapenha/between-pages-api.git
+git clone https://github.com/thainarapenha/advogado-do-mei-api.git
 ```
 
 Entrar na pasta do projeto:
 
 ```bash
-cd between-pages-api
+cd advogado-do-mei-api
 ```
 
 Instalando todos os pacotes:
@@ -173,11 +181,11 @@ O projeto utiliza PostgreSQL.
 Os arquivos SQL estão organizados em:
 
 - `database/schema.sql`: estrutura das tabelas, relacionamentos, índices e categorias iniciais.
-- `database/scripts/seed_catalog.sql`: dados iniciais do catálogo de livros.
+- `database/scripts/seed_catalog.sql`: dados iniciais do catálogo de produtos digitais.
 
 Em uma instalação nova, execute primeiro o `schema.sql` e depois o `seed_catalog.sql`.
 
-**Atenção:** o seed contém os registros reais do catálogo atual e não deve ser executado novamente sobre um banco que já tenha esses livros cadastrados.
+**Atenção:** o seed contém registros iniciais do catálogo e não deve ser executado novamente sobre um banco que já tenha esses produtos cadastrados.
 
 ### Executando localmente
 

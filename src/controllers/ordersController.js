@@ -1,10 +1,9 @@
 import {
-  BookNotFoundError,
   createCustomerOrder,
   getCustomerOrder,
-  InsufficientStockError,
   listCustomerOrders,
   OrderValidationError,
+  ProductNotFoundError,
 } from '../services/ordersService.js'
 
 const isPositiveOrderId = (value) => /^[1-9]\d*$/.test(value)
@@ -22,12 +21,8 @@ export const createOrder = async (request, response) => {
       return response.status(400).json({ error: error.message })
     }
 
-    if (error instanceof BookNotFoundError) {
-      return response.status(404).json({ error: 'Book not found' })
-    }
-
-    if (error instanceof InsufficientStockError) {
-      return response.status(409).json({ error: 'Insufficient stock' })
+    if (error instanceof ProductNotFoundError) {
+      return response.status(404).json({ error: 'Product not found' })
     }
 
     return response.status(500).json({ error: 'Internal server error' })

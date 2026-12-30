@@ -1,20 +1,14 @@
 import {
-  findActiveBookById,
-  findActiveBooks,
-} from '../repositories/booksRepository.js'
+  findActiveProductById,
+  findActiveProducts,
+} from '../repositories/productsRepository.js'
 
-const isPositiveInteger = (value) => /^[1-9]\d*$/.test(value)
+const productTypes = new Set(['guide', 'template', 'checklist', 'bundle'])
+
+const isPositiveInteger = value => /^[1-9]\d*$/.test(value)
 
 const isValidSlug = slug =>
   typeof slug === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)
-
-const parseBooleanParameter = (value, parameterName) => {
-  if (value === undefined) return { value: undefined }
-  if (value === 'true') return { value: true }
-  if (value === 'false') return { value: false }
-
-  return { error: `${parameterName} must be true or false` }
-}
 
 const parsePriceParameter = (value, parameterName) => {
   if (value === undefined) return { value: undefined }
@@ -30,7 +24,7 @@ const parsePriceParameter = (value, parameterName) => {
   return { value: numericValue }
 }
 
-const parseBookFilters = query => {
+const parseProductFilters = query => {
   const filters = {}
 
   if (query.categories !== undefined) {
@@ -50,6 +44,14 @@ const parseBookFilters = query => {
     filters.categories = categories
   }
 
+  if (query.productType !== undefined) {
+    if (typeof query.productType !== 'string' || !productTypes.has(query.productType)) {
+      return { error: 'productType must be guide, template, checklist or bundle' }
+    }
+
+    filters.productType = query.productType
+  }
+
   for (const parameterName of ['minPrice', 'maxPrice']) {
     const result = parsePriceParameter(query[parameterName], parameterName)
     if (result.error) return result
@@ -62,55 +64,47 @@ const parseBookFilters = query => {
     return { error: 'minPrice must not be greater than maxPrice' }
   }
 
-  for (const parameterName of ['preorder', 'newRelease', 'promotion']) {
-    const result = parseBooleanParameter(query[parameterName], parameterName)
-    if (result.error) return result
-    if (result.value !== undefined) filters[parameterName] = result.value
-  }
-
   return { filters }
 }
 
-export const listBooks = async (request, response) => {
-  const { filters, error: validationError } = parseBookFilters(request.query)
+export const listProducts = async (request, response) => {
+  const { filters, error: validationError } = parseProductFilters(request.query)
 
   if (validationError) {
     return response.status(400).json({ error: validationError })
   }
 
   try {
-    const { rows } = await findActiveBooks(filters)
-
+    const { rows } = await findActiveProducts(filters)
     return response.status(200).json(rows)
   } catch (error) {
-    console.error('Failed to list books:', error)
+    console.error('Failed to list products:', error)
     return response.status(500).json({ error: 'Internal server error' })
   }
 }
 
-export const getBookById = async (request, response) => {
+export const getProductById = async (request, response) => {
   const { id } = request.params
 
   if (!isPositiveInteger(id)) {
-    return response.status(400).json({ error: 'Invalid book ID' })
+    return response.status(400).json({ error: 'Invalid product ID' })
   }
 
   const numericId = Number(id)
-
   if (!Number.isSafeInteger(numericId) || numericId > 2147483647) {
-    return response.status(400).json({ error: 'Invalid book ID' })
+    return response.status(400).json({ error: 'Invalid product ID' })
   }
 
   try {
-    const { rows } = await findActiveBookById(numericId)
+    const { rows } = await findActiveProductById(numericId)
 
     if (rows.length === 0) {
-      return response.status(404).json({ error: 'Book not found' })
+      return response.status(404).json({ error: 'Product not found' })
     }
 
     return response.status(200).json(rows[0])
   } catch (error) {
-    console.error('Failed to find book:', error)
+    console.error('Failed to find product:', error)
     return response.status(500).json({ error: 'Internal server error' })
   }
 }

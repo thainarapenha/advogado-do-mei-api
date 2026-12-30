@@ -12,30 +12,29 @@ const orderColumns = `
 const orderItemColumns = `
   id,
   order_id,
-  book_id,
-  book_title,
+  product_id,
+  product_title,
   unit_price,
   quantity,
   subtotal,
   created_at
 `
 
-export const findBooksForUpdate = async (client, bookIds) => {
+export const findProductsForOrder = async (client, productIds) => {
   const query = `
-    SELECT id, title, price, stock_quantity, is_active
-    FROM books
+    SELECT id, title, price, delivery_url, is_active
+    FROM products
     WHERE id = ANY($1::integer[]) AND is_active = TRUE
     ORDER BY id ASC
-    FOR UPDATE
   `
 
-  return client.query(query, [bookIds])
+  return client.query(query, [productIds])
 }
 
 export const createOrder = async (client, customerId, totalAmount) => {
   const query = `
     INSERT INTO orders (customer_id, status, total_amount)
-    VALUES ($1, 'confirmed', $2)
+    VALUES ($1, 'pending', $2)
     RETURNING ${orderColumns}
   `
 
@@ -45,33 +44,22 @@ export const createOrder = async (client, customerId, totalAmount) => {
 export const createOrderItem = async (client, item) => {
   const query = `
     INSERT INTO order_items
-      (order_id, book_id, book_title, unit_price, quantity, subtotal)
-    VALUES ($1, $2, $3, $4, $5, $6)
+      (order_id, product_id, product_title, unit_price, quantity, subtotal, delivery_url)
+    VALUES ($1, $2, $3, $4, $5, $6, $7)
     RETURNING ${orderItemColumns}
   `
 
   const parameters = [
     item.orderId,
-    item.bookId,
-    item.bookTitle,
+    item.productId,
+    item.productTitle,
     item.unitPrice,
     item.quantity,
     item.subtotal,
+    item.deliveryUrl,
   ]
 
   return client.query(query, parameters)
-}
-
-export const decreaseBookStock = async (client, bookId, quantity) => {
-  const query = `
-    UPDATE books
-    SET stock_quantity = stock_quantity - $1,
-        updated_at = CURRENT_TIMESTAMP
-    WHERE id = $2 AND stock_quantity >= $1
-    RETURNING id, stock_quantity
-  `
-
-  return client.query(query, [quantity, bookId])
 }
 
 export const findOrdersByCustomerId = async (customerId) => {
