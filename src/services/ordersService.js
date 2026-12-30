@@ -3,8 +3,7 @@ import { database } from '../infra/database.js'
 import {
   createOrder,
   createOrderItem,
-  decreaseBookStock,
-  findBooksForUpdate,
+  findProductsForOrder,
   findOrderByIdAndCustomerId,
   findOrderItemsByOrderId,
   findOrdersByCustomerId,
@@ -17,9 +16,7 @@ const moneyPattern = /^(?:0|[1-9]\d*)(?:\.\d{1,2})?$/
 
 export class OrderValidationError extends Error {}
 
-export class BookNotFoundError extends Error {}
-
-export class InsufficientStockError extends Error {}
+export class ProductNotFoundError extends Error {}
 
 const isPositiveInteger = (value) => {
   if (typeof value === 'number') {
@@ -63,31 +60,30 @@ const validateCheckoutItems = (items) => {
     throw new OrderValidationError('Items must be a non-empty array.')
   }
 
-  const bookIds = new Set()
+  const productIds = new Set()
   const validatedItems = items.map((item) => {
     if (!item || typeof item !== 'object' || Array.isArray(item)) {
       throw new OrderValidationError('Each item must be an object.')
     }
 
-    if (!isPositiveInteger(item.book_id) || !isPositiveInteger(item.quantity)) {
+    if (!isPositiveInteger(item.product_id)) {
       throw new OrderValidationError(
-        'Book ID and quantity must be positive integers.',
+        'Product ID must be a positive integer.',
       )
     }
 
-    const bookId = Number(item.book_id)
-    const quantity = Number(item.quantity)
+    const productId = Number(item.product_id)
 
-    if (bookIds.has(bookId)) {
-      throw new OrderValidationError('Duplicate books are not allowed.')
+    if (productIds.has(productId)) {
+      throw new OrderValidationError('Duplicate products are not allowed.')
     }
 
-    bookIds.add(bookId)
+    productIds.add(productId)
 
-    return { bookId, quantity }
+    return { productId }
   })
 
-  return { bookIds: [...bookIds].sort((first, second) => first - second), validatedItems }
+  return { productIds: [...productIds].sort((first, second) => first - second), validatedItems }
 }
 
 export const createCustomerOrder = async (customerId, input) => {
@@ -95,7 +91,7 @@ export const createCustomerOrder = async (customerId, input) => {
     throw new OrderValidationError('Invalid authenticated customer.')
   }
 
-  const { bookIds, validatedItems } = validateCheckoutItems(input?.items)
+  const { productIds, validatedItems } = validateCheckoutItems(input?.items)
   const client = await database.connect()
   let transactionStarted = false
 
@@ -103,28 +99,24 @@ export const createCustomerOrder = async (customerId, input) => {
     await client.query('BEGIN')
     transactionStarted = true
 
-    const { rows: books } = await findBooksForUpdate(client, bookIds)
-    const booksById = new Map(books.map((book) => [book.id, book]))
+    const { rows: products } = await findProductsForOrder(client, productIds)
+    const productsById = new Map(products.map((product) => [product.id, product]))
 
-    if (booksById.size !== bookIds.length) {
-      throw new BookNotFoundError('One or more books do not exist or are inactive.')
+    if (productsById.size !== productIds.length) {
+      throw new ProductNotFoundError('One or more products do not exist or are inactive.')
     }
 
-    const calculatedItems = validatedItems.map(({ bookId, quantity }) => {
-      const book = booksById.get(bookId)
-      const priceInCents = parseMoneyToCents(book.price)
-      const subtotalInCents = priceInCents * BigInt(quantity)
-
-      if (Number(book.stock_quantity) < quantity) {
-        throw new InsufficientStockError('Insufficient stock for one or more books.')
-      }
+    const calculatedItems = validatedItems.map(({ productId }) => {
+      const product = productsById.get(productId)
+      const priceInCents = parseMoneyToCents(product.price)
+      const subtotalInCents = priceInCents
 
       return {
-        bookId,
-        bookTitle: book.title,
+        productId,
+        productTitle: product.title,
         unitPrice: centsToMoney(priceInCents),
-        quantity,
         subtotal: centsToMoney(subtotalInCents),
+        deliveryUrl: product.file_path,
         subtotalInCents,
       }
     })
@@ -142,23 +134,13 @@ export const createCustomerOrder = async (customerId, input) => {
     const orderItems = []
 
     for (const item of calculatedItems) {
-      const { rows: stockRows } = await decreaseBookStock(
-        client,
-        item.bookId,
-        item.quantity,
-      )
-
-      if (stockRows.length === 0) {
-        throw new InsufficientStockError('Insufficient stock for one or more books.')
-      }
-
       const { rows: itemRows } = await createOrderItem(client, {
         orderId: order.id,
-        bookId: item.bookId,
-        bookTitle: item.bookTitle,
+        productId: item.productId,
+        productTitle: item.productTitle,
         unitPrice: item.unitPrice,
-        quantity: item.quantity,
         subtotal: item.subtotal,
+        deliveryUrl: item.deliveryUrl,
       })
       orderItems.push(itemRows[0])
     }

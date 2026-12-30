@@ -1,165 +1,364 @@
 BEGIN;
 
--- Books
-CREATE TABLE books (
-  id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  title VARCHAR(200) NOT NULL,
-  author VARCHAR(150) NOT NULL,
-  publisher VARCHAR(150),
-  isbn VARCHAR(20),
-  description TEXT,
-  image_url TEXT,
-  price NUMERIC(10, 2) NOT NULL CHECK (price > 0),
-  stock_quantity INTEGER NOT NULL DEFAULT 0 CHECK (stock_quantity >= 0),
-  is_active BOOLEAN NOT NULL DEFAULT TRUE,
-  is_preorder BOOLEAN NOT NULL DEFAULT FALSE,
-  release_date DATE,
-  is_new_release BOOLEAN NOT NULL DEFAULT FALSE,
-  promotion_price NUMERIC(10, 2),
-  promotion_starts_at TIMESTAMPTZ,
-  promotion_ends_at TIMESTAMPTZ,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+-- ---------------------------------------------------------
+-- Função compartilhada para atualização de updated_at
+-- ---------------------------------------------------------
 
-  CONSTRAINT books_isbn_unique UNIQUE (isbn),
+CREATE OR REPLACE FUNCTION set_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
 
-  CONSTRAINT books_promotion_check
-    CHECK (
-      (
-        promotion_price IS NULL
-        AND promotion_starts_at IS NULL
-        AND promotion_ends_at IS NULL
-      )
-      OR
-      (
-        promotion_price IS NOT NULL
-        AND promotion_price > 0
-        AND promotion_price < price
-        AND promotion_starts_at IS NOT NULL
-        AND promotion_ends_at IS NOT NULL
-        AND promotion_starts_at < promotion_ends_at
-      )
-    )
-);
+-- ---------------------------------------------------------
+-- Categorias
+-- ---------------------------------------------------------
 
--- Categories
 CREATE TABLE categories (
   id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   name VARCHAR(100) NOT NULL,
   slug VARCHAR(120) NOT NULL UNIQUE,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+  description TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Book categories relationship
-CREATE TABLE book_categories (
-  book_id INTEGER NOT NULL,
-  category_id INTEGER NOT NULL,
-  PRIMARY KEY (book_id, category_id),
+-- ---------------------------------------------------------
+-- Produtos digitais
+-- ---------------------------------------------------------
 
-  CONSTRAINT book_categories_book_fk
-    FOREIGN KEY (book_id)
-    REFERENCES books(id)
+CREATE TABLE products (
+  id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  title VARCHAR(200) NOT NULL,
+  slug VARCHAR(220) NOT NULL UNIQUE,
+  product_type VARCHAR(30) NOT NULL,
+  short_description VARCHAR(300),
+  description TEXT,
+  image_url TEXT,
+  price NUMERIC(10, 2) NOT NULL,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  file_path TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+  CONSTRAINT products_product_type_check
+    CHECK (product_type IN ('guide', 'template', 'checklist', 'bundle')),
+
+  CONSTRAINT products_price_check
+    CHECK (price >= 0)
+);
+
+-- ---------------------------------------------------------
+-- Relação N:N entre produtos e categorias
+-- ---------------------------------------------------------
+
+CREATE TABLE product_categories (
+  product_id INTEGER NOT NULL,
+  category_id INTEGER NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+  CONSTRAINT product_categories_pk
+    PRIMARY KEY (product_id, category_id),
+
+  CONSTRAINT product_categories_product_fk
+    FOREIGN KEY (product_id)
+    REFERENCES products (id)
     ON DELETE CASCADE,
 
-  CONSTRAINT book_categories_category_fk
+  CONSTRAINT product_categories_category_fk
     FOREIGN KEY (category_id)
-    REFERENCES categories(id)
+    REFERENCES categories (id)
     ON DELETE CASCADE
 );
 
--- Customers
+-- ---------------------------------------------------------
+-- Clientes
+-- ---------------------------------------------------------
+
 CREATE TABLE customers (
   id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   name VARCHAR(150) NOT NULL,
   email VARCHAR(255) NOT NULL,
-  password_hash VARCHAR(255) NOT NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+  password_hash TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Evita e-mails duplicados desconsiderando maiúsculas/minúsculas.
 CREATE UNIQUE INDEX customers_email_unique
   ON customers (LOWER(email));
 
--- Orders
+-- ---------------------------------------------------------
+-- Pedidos
+-- ---------------------------------------------------------
+
 CREATE TABLE orders (
   id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   customer_id INTEGER NOT NULL,
-  status VARCHAR(30) NOT NULL DEFAULT 'confirmed',
-  total_amount NUMERIC(10, 2) NOT NULL CHECK (total_amount >= 0),
-  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  status VARCHAR(20) NOT NULL DEFAULT 'pending',
+  total_amount NUMERIC(10, 2) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 
   CONSTRAINT orders_customer_fk
     FOREIGN KEY (customer_id)
-    REFERENCES customers(id)
+    REFERENCES customers (id)
     ON DELETE RESTRICT,
 
   CONSTRAINT orders_status_check
-    CHECK (status IN ('confirmed', 'cancelled'))
+    CHECK (status IN ('pending', 'paid', 'cancelled', 'failed', 'refunded')),
+
+  CONSTRAINT orders_total_amount_check
+    CHECK (total_amount >= 0)
 );
 
--- Order items
+-- ---------------------------------------------------------
+-- Itens do pedido
+-- Os campos de título, preço e link são snapshots do produto
+-- no momento da compra.
+-- ---------------------------------------------------------
+
 CREATE TABLE order_items (
   id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   order_id INTEGER NOT NULL,
-  book_id INTEGER,
-  book_title VARCHAR(200) NOT NULL,
-  unit_price NUMERIC(10, 2) NOT NULL CHECK (unit_price >= 0),
-  quantity INTEGER NOT NULL CHECK (quantity > 0),
+  product_id INTEGER,
+  product_title VARCHAR(200) NOT NULL,
+  unit_price NUMERIC(10, 2) NOT NULL,
   subtotal NUMERIC(10, 2) NOT NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  file_path TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 
   CONSTRAINT order_items_order_fk
     FOREIGN KEY (order_id)
-    REFERENCES orders(id)
-    ON DELETE RESTRICT,
+    REFERENCES orders (id)
+    ON DELETE CASCADE,
 
-  CONSTRAINT order_items_book_fk
-    FOREIGN KEY (book_id)
-    REFERENCES books(id)
+  CONSTRAINT order_items_product_fk
+    FOREIGN KEY (product_id)
+    REFERENCES products (id)
     ON DELETE SET NULL,
 
-  CONSTRAINT order_items_subtotal_nonnegative_check
-    CHECK (subtotal >= 0),
+  CONSTRAINT order_items_unit_price_check
+    CHECK (unit_price >= 0),
 
-  CONSTRAINT order_items_subtotal_matches_quantity_check
-    CHECK (subtotal = unit_price * quantity)
+  CONSTRAINT order_items_subtotal_check
+    CHECK (subtotal >= 0)
 );
 
--- Initial categories
-INSERT INTO categories (name, slug)
-VALUES
-  ('Ficção', 'ficcao'),
-  ('Terror e suspense', 'terror-e-suspense'),
-  ('HQs e mangás', 'hqs-e-mangas'),
-  ('Fantasia', 'fantasia'),
-  ('Romance', 'romance'),
-  ('Infantil', 'infantil'),
-  ('Ação', 'acao'),
-  ('Serial killers', 'serial-killers'),
-  ('Poesia', 'poesia'),
-  ('Não ficção', 'nao-ficcao')
-ON CONFLICT (slug) DO NOTHING;
+-- ---------------------------------------------------------
+-- Pagamentos
+-- Um pedido pode ter registros de pagamento distintos.
+-- As tentativas de comunicação com o gateway ficam em
+-- payment_attempts.
+-- ---------------------------------------------------------
 
--- Indexes
-CREATE INDEX orders_customer_created_at_idx
+CREATE TABLE payments (
+  id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  order_id INTEGER NOT NULL,
+  provider VARCHAR(50) NOT NULL,
+  payment_method VARCHAR(50),
+  status VARCHAR(20) NOT NULL DEFAULT 'pending',
+  amount NUMERIC(10, 2) NOT NULL,
+  currency CHAR(3) NOT NULL DEFAULT 'BRL',
+  checkout_url TEXT,
+  expires_at TIMESTAMPTZ,
+  paid_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+  CONSTRAINT payments_order_fk
+    FOREIGN KEY (order_id)
+    REFERENCES orders (id)
+    ON DELETE RESTRICT,
+
+  CONSTRAINT payments_status_check
+    CHECK (
+      status IN (
+        'pending',
+        'processing',
+        'approved',
+        'rejected',
+        'cancelled',
+        'refunded',
+        'expired'
+      )
+    ),
+
+  CONSTRAINT payments_amount_check
+    CHECK (amount >= 0)
+);
+
+-- ---------------------------------------------------------
+-- Tentativas de pagamento
+-- provider_payment_id é a referência da tentativa no gateway.
+-- provider é armazenado aqui para identificar corretamente
+-- referências emitidas por provedores diferentes.
+-- ---------------------------------------------------------
+
+CREATE TABLE payment_attempts (
+  id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  payment_id INTEGER NOT NULL,
+  provider VARCHAR(50) NOT NULL,
+  attempt_number INTEGER NOT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'pending',
+  provider_payment_id VARCHAR(255),
+  provider_request_id VARCHAR(255),
+  error_code VARCHAR(100),
+  error_message TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+  CONSTRAINT payment_attempts_payment_fk
+    FOREIGN KEY (payment_id)
+    REFERENCES payments (id)
+    ON DELETE CASCADE,
+
+  CONSTRAINT payment_attempts_number_check
+    CHECK (attempt_number > 0),
+
+  CONSTRAINT payment_attempts_status_check
+    CHECK (status IN ('pending', 'succeeded', 'failed')),
+
+  CONSTRAINT payment_attempts_payment_number_unique
+    UNIQUE (payment_id, attempt_number)
+);
+
+-- Impede que a mesma referência de pagamento do mesmo provedor
+-- seja associada a mais de uma tentativa.
+CREATE UNIQUE INDEX payment_attempts_provider_reference_unique
+  ON payment_attempts (provider, provider_payment_id)
+  WHERE provider_payment_id IS NOT NULL;
+
+-- ---------------------------------------------------------
+-- Eventos de webhook
+-- Guarda eventos recebidos para permitir idempotência,
+-- rastreabilidade e reprocessamento controlado.
+-- ---------------------------------------------------------
+
+CREATE TABLE payment_webhook_events (
+  id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  provider VARCHAR(50) NOT NULL,
+  provider_event_id VARCHAR(255) NOT NULL,
+  payment_id INTEGER,
+  event_type VARCHAR(150) NOT NULL,
+  payload JSONB NOT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'received',
+  processed_at TIMESTAMPTZ,
+  processing_error TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+  CONSTRAINT payment_webhook_events_payment_fk
+    FOREIGN KEY (payment_id)
+    REFERENCES payments (id)
+    ON DELETE SET NULL,
+
+  CONSTRAINT payment_webhook_events_status_check
+    CHECK (status IN ('received', 'processed', 'failed')),
+
+  CONSTRAINT payment_webhook_events_provider_event_unique
+    UNIQUE (provider, provider_event_id)
+);
+
+-- ---------------------------------------------------------
+-- Índices para consultas frequentes
+-- ---------------------------------------------------------
+
+CREATE INDEX products_active_type_idx
+  ON products (is_active, product_type);
+
+CREATE INDEX product_categories_category_idx
+  ON product_categories (category_id);
+
+CREATE INDEX orders_customer_created_idx
   ON orders (customer_id, created_at DESC);
 
-CREATE INDEX order_items_order_id_idx
+CREATE INDEX orders_status_idx
+  ON orders (status);
+
+CREATE INDEX order_items_order_idx
   ON order_items (order_id);
 
-CREATE INDEX books_active_idx
-  ON books (is_active);
+CREATE INDEX order_items_product_idx
+  ON order_items (product_id);
 
-CREATE INDEX book_categories_category_id_idx
-  ON book_categories (category_id);
+CREATE INDEX payments_order_idx
+  ON payments (order_id);
 
-CREATE INDEX books_preorder_idx
-  ON books (is_preorder)
-  WHERE is_preorder = TRUE;
+CREATE INDEX payments_status_idx
+  ON payments (status);
 
-CREATE INDEX books_new_release_idx
-  ON books (is_new_release)
-  WHERE is_new_release = TRUE;
+CREATE INDEX payment_attempts_payment_idx
+  ON payment_attempts (payment_id);
+
+CREATE INDEX payment_webhook_events_payment_created_idx
+  ON payment_webhook_events (payment_id, created_at DESC);
+
+-- ---------------------------------------------------------
+-- Triggers de updated_at
+-- ---------------------------------------------------------
+
+CREATE TRIGGER categories_set_updated_at
+BEFORE UPDATE ON categories
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_at();
+
+CREATE TRIGGER products_set_updated_at
+BEFORE UPDATE ON products
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_at();
+
+CREATE TRIGGER customers_set_updated_at
+BEFORE UPDATE ON customers
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_at();
+
+CREATE TRIGGER orders_set_updated_at
+BEFORE UPDATE ON orders
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_at();
+
+CREATE TRIGGER payments_set_updated_at
+BEFORE UPDATE ON payments
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_at();
+
+CREATE TRIGGER payment_attempts_set_updated_at
+BEFORE UPDATE ON payment_attempts
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_at();
+
+-- ---------------------------------------------------------
+-- Categorias iniciais
+-- ---------------------------------------------------------
+
+INSERT INTO categories (name, slug, description)
+VALUES
+  (
+    'Formalização de Negócios',
+    'formalizacao-de-negocios',
+    'Conteúdos educativos sobre abertura, formalização e regularização de negócios.'
+  ),
+  (
+    'Contratos',
+    'contratos',
+    'Guias e modelos educativos relacionados a contratos comerciais.'
+  ),
+  (
+    'Direito do Consumidor',
+    'direito-do-consumidor',
+    'Conteúdos sobre relações de consumo e responsabilidades do empreendedor.'
+  ),
+  (
+    'Proteção de Dados',
+    'protecao-de-dados',
+    'Materiais introdutórios sobre privacidade e proteção de dados pessoais.'
+  ),
+  (
+    'Gestão Jurídica',
+    'gestao-juridica',
+    'Conteúdos para organização preventiva e gestão jurídica de pequenos negócios.'
+  );
 
 COMMIT;
