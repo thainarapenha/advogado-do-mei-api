@@ -163,6 +163,7 @@ CREATE TABLE payments (
   amount NUMERIC(10, 2) NOT NULL,
   currency CHAR(3) NOT NULL DEFAULT 'BRL',
   checkout_url TEXT,
+  pix_code TEXT,
   expires_at TIMESTAMPTZ,
   paid_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
