@@ -66,14 +66,13 @@ const validateCheckoutItems = (items) => {
       throw new OrderValidationError('Each item must be an object.')
     }
 
-    if (!isPositiveInteger(item.product_id) || !isPositiveInteger(item.quantity)) {
+    if (!isPositiveInteger(item.product_id)) {
       throw new OrderValidationError(
-        'Product ID and quantity must be positive integers.',
+        'Product ID must be a positive integer.',
       )
     }
 
     const productId = Number(item.product_id)
-    const quantity = Number(item.quantity)
 
     if (productIds.has(productId)) {
       throw new OrderValidationError('Duplicate products are not allowed.')
@@ -81,7 +80,7 @@ const validateCheckoutItems = (items) => {
 
     productIds.add(productId)
 
-    return { productId, quantity }
+    return { productId }
   })
 
   return { productIds: [...productIds].sort((first, second) => first - second), validatedItems }
@@ -107,18 +106,17 @@ export const createCustomerOrder = async (customerId, input) => {
       throw new ProductNotFoundError('One or more products do not exist or are inactive.')
     }
 
-    const calculatedItems = validatedItems.map(({ productId, quantity }) => {
+    const calculatedItems = validatedItems.map(({ productId }) => {
       const product = productsById.get(productId)
       const priceInCents = parseMoneyToCents(product.price)
-      const subtotalInCents = priceInCents * BigInt(quantity)
+      const subtotalInCents = priceInCents
 
       return {
         productId,
         productTitle: product.title,
         unitPrice: centsToMoney(priceInCents),
-        quantity,
         subtotal: centsToMoney(subtotalInCents),
-        deliveryUrl: product.delivery_url,
+        deliveryUrl: product.file_path,
         subtotalInCents,
       }
     })
@@ -141,7 +139,6 @@ export const createCustomerOrder = async (customerId, input) => {
         productId: item.productId,
         productTitle: item.productTitle,
         unitPrice: item.unitPrice,
-        quantity: item.quantity,
         subtotal: item.subtotal,
         deliveryUrl: item.deliveryUrl,
       })

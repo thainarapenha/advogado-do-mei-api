@@ -39,7 +39,7 @@ CREATE TABLE products (
   image_url TEXT,
   price NUMERIC(10, 2) NOT NULL,
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
-  delivery_url TEXT,
+  file_path TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 
@@ -126,9 +126,8 @@ CREATE TABLE order_items (
   product_id INTEGER,
   product_title VARCHAR(200) NOT NULL,
   unit_price NUMERIC(10, 2) NOT NULL,
-  quantity INTEGER NOT NULL DEFAULT 1,
   subtotal NUMERIC(10, 2) NOT NULL,
-  delivery_url TEXT,
+  file_path TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 
   CONSTRAINT order_items_order_fk
@@ -143,9 +142,6 @@ CREATE TABLE order_items (
 
   CONSTRAINT order_items_unit_price_check
     CHECK (unit_price >= 0),
-
-  CONSTRAINT order_items_quantity_check
-    CHECK (quantity > 0),
 
   CONSTRAINT order_items_subtotal_check
     CHECK (subtotal >= 0)

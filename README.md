@@ -28,7 +28,7 @@
 - [x] Calcula o valor total da compra
 - [x] Registra os itens do pedido
 - [x] Armazena snapshots dos produtos nos itens do pedido
-- [x] Valida os produtos e quantidades informados
+- [x] Valida os produtos informados e impede duplicidade no mesmo pedido
 - [x] Consulta detalhes de um pedido
 - [x] Consulta pedidos do cliente autenticado
 - [x] Restringe a consulta de pedidos ao respectivo cliente
@@ -118,7 +118,7 @@ As rotas públicas de catálogo e cadastro/login não exigem autenticação.
 
 ### POST /orders
 
-O pedido deve ser enviado com os itens e quantidades desejados. O cliente é identificado pelo token JWT, não por um ID informado pelo frontend.
+O pedido deve ser enviado com os produtos desejados, sem quantidade. Cada produto representa uma unidade e pode aparecer apenas uma vez no mesmo pedido. O cliente é identificado pelo token JWT, não por um ID informado pelo frontend.
 
 O pedido é criado com status `pending`. O preço é calculado pela API a partir dos produtos ativos.
 
@@ -126,8 +126,10 @@ O pedido é criado com status `pending`. O preço é calculado pela API a partir
 {
   "items": [
     {
-      "product_id": 1,
-      "quantity": 1
+      "product_id": 1
+    },
+    {
+      "product_id": 2
     }
   ]
 }

@@ -15,14 +15,13 @@ const orderItemColumns = `
   product_id,
   product_title,
   unit_price,
-  quantity,
   subtotal,
   created_at
 `
 
 export const findProductsForOrder = async (client, productIds) => {
   const query = `
-    SELECT id, title, price, delivery_url, is_active
+    SELECT id, title, price, file_path, is_active
     FROM products
     WHERE id = ANY($1::integer[]) AND is_active = TRUE
     ORDER BY id ASC
@@ -44,8 +43,8 @@ export const createOrder = async (client, customerId, totalAmount) => {
 export const createOrderItem = async (client, item) => {
   const query = `
     INSERT INTO order_items
-      (order_id, product_id, product_title, unit_price, quantity, subtotal, delivery_url)
-    VALUES ($1, $2, $3, $4, $5, $6, $7)
+      (order_id, product_id, product_title, unit_price, subtotal, file_path)
+    VALUES ($1, $2, $3, $4, $5, $6)
     RETURNING ${orderItemColumns}
   `
 
@@ -54,7 +53,6 @@ export const createOrderItem = async (client, item) => {
     item.productId,
     item.productTitle,
     item.unitPrice,
-    item.quantity,
     item.subtotal,
     item.deliveryUrl,
   ]

@@ -3,7 +3,7 @@
 
 INSERT INTO products (
   id, title, slug, product_type, short_description, description,
-  image_url, price, is_active, delivery_url
+  image_url, price, is_active, file_path
 )
 OVERRIDING SYSTEM VALUE
 VALUES
