@@ -74,10 +74,56 @@ export const createOrderItem = async (client, item) => {
 
 export const findOrdersByCustomerId = async (customerId) => {
   const query = `
-    SELECT id, status, total_amount, created_at
-    FROM orders
-    WHERE customer_id = $1
-    ORDER BY created_at DESC, id DESC
+    SELECT
+      o.id,
+      o.customer_id,
+      o.status,
+      o.total_amount,
+      o.created_at,
+      o.updated_at,
+
+      COALESCE(
+        (
+          SELECT json_agg(
+            json_build_object(
+              'id', oi.id,
+              'order_id', oi.order_id,
+              'product_id', oi.product_id,
+              'product_title', oi.product_title,
+              'unit_price', oi.unit_price,
+              'subtotal', oi.subtotal,
+              'created_at', oi.created_at
+            )
+            ORDER BY oi.id ASC
+          )
+          FROM order_items oi
+          WHERE oi.order_id = o.id
+        ),
+        '[]'::json
+      ) AS items,
+
+      (
+        SELECT json_build_object(
+          'id', p.id,
+          'order_id', p.order_id,
+          'provider', p.provider,
+          'payment_method', p.payment_method,
+          'status', p.status,
+          'amount', p.amount,
+          'currency', p.currency,
+          'pix_code', p.pix_code,
+          'expires_at', p.expires_at,
+          'created_at', p.created_at
+        )
+        FROM payments p
+        WHERE p.order_id = o.id
+        ORDER BY p.id DESC
+        LIMIT 1
+      ) AS payment
+
+    FROM orders o
+    WHERE o.customer_id = $1
+    ORDER BY o.created_at DESC, o.id DESC
   `
 
   return database.query(query, [customerId])
