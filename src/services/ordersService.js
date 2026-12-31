@@ -1,9 +1,11 @@
+
 import { database } from '../infra/database.js'
 
 import {
   createOrder,
   createOrderItem,
   findProductsForOrder,
+  findBundleConflicts,
   findOrderByIdAndCustomerId,
   findOrderItemsByOrderId,
   findOrdersByCustomerId,
@@ -61,6 +63,7 @@ const validateCheckoutItems = (items) => {
   }
 
   const productIds = new Set()
+
   const validatedItems = items.map((item) => {
     if (!item || typeof item !== 'object' || Array.isArray(item)) {
       throw new OrderValidationError('Each item must be an object.')
@@ -83,7 +86,10 @@ const validateCheckoutItems = (items) => {
     return { productId }
   })
 
-  return { productIds: [...productIds].sort((first, second) => first - second), validatedItems }
+  return {
+    productIds: [...productIds].sort((first, second) => first - second),
+    validatedItems,
+  }
 }
 
 export const createCustomerOrder = async (customerId, input) => {
@@ -92,6 +98,7 @@ export const createCustomerOrder = async (customerId, input) => {
   }
 
   const { productIds, validatedItems } = validateCheckoutItems(input?.items)
+
   const client = await database.connect()
   let transactionStarted = false
 
@@ -103,7 +110,20 @@ export const createCustomerOrder = async (customerId, input) => {
     const productsById = new Map(products.map((product) => [product.id, product]))
 
     if (productsById.size !== productIds.length) {
-      throw new ProductNotFoundError('One or more products do not exist or are inactive.')
+      throw new ProductNotFoundError(
+        'One or more products do not exist or are inactive.',
+      )
+    }
+
+    const { rows: bundleConflicts } = await findBundleConflicts(
+      client,
+      productIds,
+    )
+
+    if (bundleConflicts.length > 0) {
+      throw new OrderValidationError(
+        'A bundle cannot be purchased together with its individual components.',
+      )
     }
 
     const calculatedItems = validatedItems.map(({ productId }) => {
@@ -125,11 +145,13 @@ export const createCustomerOrder = async (customerId, input) => {
       (total, item) => total + item.subtotalInCents,
       0n,
     )
+
     const { rows: orderRows } = await createOrder(
       client,
       Number(customerId),
       centsToMoney(totalInCents),
     )
+
     const order = orderRows[0]
     const orderItems = []
 
@@ -142,6 +164,7 @@ export const createCustomerOrder = async (customerId, input) => {
         subtotal: item.subtotal,
         deliveryUrl: item.deliveryUrl,
       })
+
       orderItems.push(itemRows[0])
     }
 
@@ -166,7 +189,10 @@ export const listCustomerOrders = async (customerId) => {
 }
 
 export const getCustomerOrder = async (customerId, orderId) => {
-  const { rows: orderRows } = await findOrderByIdAndCustomerId(orderId, customerId)
+  const { rows: orderRows } = await findOrderByIdAndCustomerId(
+    orderId,
+    customerId,
+  )
 
   if (orderRows.length === 0) {
     return null

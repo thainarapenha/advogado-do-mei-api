@@ -10,9 +10,18 @@ import {
 
 export const register = async (request, response) => {
   try {
-    const customer = await registerCustomer(request.body)
+    await registerCustomer(request.body)
 
-    return response.status(201).json(customer)
+    const authentication = await authenticateCustomer({
+      email: request.body.email,
+      password: request.body.password,
+    })
+
+    if (!authentication) {
+      return response.status(500).json({ error: 'Authentication failed after registration.' })
+    }
+
+    return response.status(201).json(authentication)
   } catch (error) {
     if (error instanceof ValidationError) {
       return response.status(400).json({ error: error.message })
@@ -20,6 +29,10 @@ export const register = async (request, response) => {
 
     if (error instanceof DuplicateEmailError) {
       return response.status(409).json({ error: 'Email is already registered.' })
+    }
+
+    if (error instanceof AuthenticationConfigurationError) {
+      return response.status(500).json({ error: 'Internal server error' })
     }
 
     return response.status(500).json({ error: 'Internal server error' })
