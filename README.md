@@ -257,6 +257,10 @@ A arquitetura, as regras de negócio e os requisitos técnicos foram definidos p
 
 O código também passou por revisões ao final de cada entrega e uma revisão geral após a conclusão do projeto.
 
+## Documentação de apoio
+
+[Descrição do desafio técnico](./DESAFIO-TECNICO.md)
+
 ## Contato
 Site: [thainarapenha.com](https://www.thainarapenha.com/)
 LinkedIn: [Thainara Penha](https://www.linkedin.com/in/thainarapenha/)
