@@ -1,7 +1,12 @@
-# advogado-do-mei-api
+# Advogado do MEI | API
 
+API desenvolvida para o back-end da aplicação **Advogado do MEI**, uma plataforma digital voltada a microempreendedores individuais (MEIs), que permite explorar e adquirir materiais digitais, consultar produtos, gerenciar o carrinho, realizar pedidos e iniciar solicitações de pagamento via PIX.
 
-<div align="center">Node.js | JavaScript | Express | PostgreSQL | JWT | bcrypt | REST API</div>
+O projeto foi desenvolvido como parte de um teste técnico para uma vaga de Desenvolvedor Full Stack. A API conta com autenticação de usuários via JWT, gerenciamento de clientes, catálogo de produtos digitais, controle de pedidos e integração com pagamentos, incluindo simulação de transações quando não há confirmação de pagamento real.
+
+**Repositório Front-End:** [Advogado do MEI](https://github.com/thainarapenha/advogado-do-mei)
+
+<div align="center">Node.js | JavaScript | Express | PostgreSQL | Supabase | JWT | bcrypt | REST API</div>
 
 ## O que tem feito
 
@@ -14,14 +19,11 @@
 - [x] Restringir operações aos clientes autenticados
 - [x] Validar e-mails sem diferenciar letras maiúsculas e minúsculas
 - [x] Consultar dados do cliente autenticado
-- [x] Atualizar dados cadastrais do cliente
 
 ### Produtos digitais
-- [x] Lista produtos digitais ativos
+- [x] Lista produtos digitais
 - [x] Consulta detalhes de um produto por ID
-- [x] Lista produtos por categoria
-- [x] Filtra produtos por tipo e faixa de preço
-- [x] Associa produtos às categorias
+- [x] Filtra produtos por categoria
 
 ### Pedidos
 - [x] Cria pedidos vinculados ao cliente autenticado
@@ -33,6 +35,15 @@
 - [x] Consulta pedidos do cliente autenticado
 - [x] Restringe a consulta de pedidos ao respectivo cliente
 
+### Pagamentos
+- [x] Inicia solicitações de pagamento via PIX
+- [x] Associa pagamentos aos respectivos pedidos
+- [x] Persiste as transações de pagamento
+- [x] Controla o status das solicitações de pagamento
+- [x] Implementa idempotência na criação de pagamentos
+- [x] Trata respostas da integração com o gateway
+- [x] Identifica pagamentos simulados, sem indicar aprovação real
+
 ### Infraestrutura e Segurança
 - [x] Organiza o projeto em camadas
 - [x] Separa controllers, services e repositories
@@ -41,10 +52,8 @@
 - [x] Configura variáveis de ambiente
 - [x] Configura CORS para origens autorizadas
 - [x] Implementa tratamento padronizado de erros
-
-## O que falta
-- [ ] Recuperação de senha
-- [ ] Code Review de novas implementações
+- [x] Protege rotas por meio de middleware de autenticação
+- [x] Configura variáveis de ambiente para integração com serviços externos
 
 ## Endpoints
 
@@ -62,12 +71,6 @@
 | GET | `/products` | Lista os produtos digitais disponíveis |
 | GET | `/products/:id` | Consulta os detalhes de um produto |
 
-### Categorias
-
-| Método | Rota | Descrição |
-| :---: | :--- | :--- |
-| GET | `/categories` | Lista as categorias disponíveis |
-
 ### Clientes e autenticação
 
 | Método | Rota | Descrição |
@@ -84,6 +87,12 @@
 | POST | `/orders` | Cria um pedido para o cliente autenticado |
 | GET | `/orders` | Lista os pedidos do cliente autenticado |
 | GET | `/orders/:id` | Consulta os detalhes de um pedido |
+
+### Pagamentos
+
+| Método | Rota | Descrição |
+| :---: | :--- | :--- |
+| POST | `/payments/pix` | Inicia uma solicitação de pagamento PIX para um pedido |
 
 As rotas de clientes que exigem autenticação e todas as rotas de pedidos protegidas utilizam JWT.
 
@@ -135,6 +144,32 @@ O pedido é criado com status `pending`. O preço é calculado pela API a partir
 }
 ```
 
+### POST /payments/pix
+
+Inicia uma solicitação de pagamento PIX vinculada a um pedido existente. O pedido deve pertencer ao cliente autenticado.
+
+```json
+{
+  "order_id": 1
+}
+```
+
+Resposta de pagamento PIX
+
+Quando a integração estiver em modo de simulação, a resposta identifica explicitamente essa condição. O código retornado não representa um pagamento real.
+
+```json
+{
+  "id": 1,
+  "order_id": 1,
+  "status": "pending",
+  "simulated": true,
+  "pix_code": "SIMULATED_PIX_NOT_PAYABLE"
+}
+```
+
+
+
 ##  Instalando e Executando
 
 Clonando o repositório:
@@ -168,9 +203,12 @@ Crie um arquivo `.env` na raiz do projeto, utilizando o `.env.example` como refe
 Variáveis necessárias:
 
 ```env
-DATABASE_URI=sua_url_de_conexao_postgresql
-JWT_SECRET=seu_segredo_jwt
+DATABASE_URI=postgresql://user:password@host:port/database
+JUNTOS_SE_FAZ_TOKEN=seu_token_aqui
+JUNTOS_SE_FAZ_BASE_URL=sua_url_aqui
+JWT_SECRET=seu_segredo_aqui
 JWT_EXPIRES_IN=1d
+PORT=3000
 CORS_ORIGIN=http://localhost:5173
 ```
 
@@ -183,11 +221,6 @@ O projeto utiliza PostgreSQL.
 Os arquivos SQL estão organizados em:
 
 - `database/schema.sql`: estrutura das tabelas, relacionamentos, índices e categorias iniciais.
-- `database/scripts/seed_catalog.sql`: dados iniciais do catálogo de produtos digitais.
-
-Em uma instalação nova, execute primeiro o `schema.sql` e depois o `seed_catalog.sql`.
-
-**Atenção:** o seed contém registros iniciais do catálogo e não deve ser executado novamente sobre um banco que já tenha esses produtos cadastrados.
 
 ### Executando localmente
 
