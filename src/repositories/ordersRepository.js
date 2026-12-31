@@ -1,3 +1,4 @@
+
 import { database } from '../infra/database.js'
 
 const orderColumns = `
@@ -25,6 +26,17 @@ export const findProductsForOrder = async (client, productIds) => {
     FROM products
     WHERE id = ANY($1::integer[]) AND is_active = TRUE
     ORDER BY id ASC
+  `
+
+  return client.query(query, [productIds])
+}
+
+export const findBundleConflicts = async (client, productIds) => {
+  const query = `
+    SELECT bundle_product_id, component_product_id
+    FROM product_bundle_items
+    WHERE bundle_product_id = ANY($1::integer[])
+      AND component_product_id = ANY($1::integer[])
   `
 
   return client.query(query, [productIds])
