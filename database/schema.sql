@@ -44,10 +44,37 @@ CREATE TABLE products (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 
   CONSTRAINT products_product_type_check
-    CHECK (product_type IN ('guide', 'template', 'checklist', 'bundle')),
+    CHECK (
+      product_type IN (
+        'guide',
+        'template',
+        'checklist',
+        'bundle',
+        'spreadsheet'
+      )
+    ),
 
   CONSTRAINT products_price_check
     CHECK (price >= 0)
+);
+
+-- ---------------------------------------------------------
+-- Composição de kits de produtos
+-- ---------------------------------------------------------
+
+CREATE TABLE product_bundle_items (
+  id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  bundle_product_id INTEGER NOT NULL
+    REFERENCES products (id) ON DELETE CASCADE,
+  component_product_id INTEGER NOT NULL
+    REFERENCES products (id) ON DELETE RESTRICT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+  CONSTRAINT product_bundle_items_unique
+    UNIQUE (bundle_product_id, component_product_id),
+
+  CONSTRAINT product_bundle_items_no_self_reference
+    CHECK (bundle_product_id <> component_product_id)
 );
 
 -- ---------------------------------------------------------
@@ -268,6 +295,9 @@ CREATE TABLE payment_webhook_events (
 
 CREATE INDEX products_active_type_idx
   ON products (is_active, product_type);
+
+CREATE INDEX product_bundle_items_component_idx
+  ON product_bundle_items (component_product_id);
 
 CREATE INDEX product_categories_category_idx
   ON product_categories (category_id);
