@@ -71,6 +71,12 @@ O projeto foi desenvolvido como parte de um teste técnico para uma vaga de Dese
 | GET | `/products` | Lista os produtos digitais disponíveis |
 | GET | `/products/:id` | Consulta os detalhes de um produto |
 
+### Categorias
+
+| Método | Rota | Descrição |
+| :---: | :--- | :--- |
+| GET | `/categories` | Lista as categorias disponíveis |
+
 ### Clientes e autenticação
 
 | Método | Rota | Descrição |
@@ -220,7 +226,16 @@ O projeto utiliza PostgreSQL.
 
 Os arquivos SQL estão organizados em:
 
-- `database/schema.sql`: estrutura das tabelas, relacionamentos, índices e categorias iniciais.
+-   `database/schema.sql`: estrutura das tabelas, relacionamentos, índices e categorias iniciais.
+-   `database/scripts/seed_catalog.sql`: insere os dados iniciais do catálogo de produtos digitais.
+    
+
+Em uma instalação nova, execute os arquivos nesta ordem:
+
+1.  `schema.sql`
+2.  `seed_catalog.sql`
+
+**Atenção:** o arquivo `seed_catalog.sql` contém os registros iniciais do catálogo e não deve ser executado novamente em um banco que já possua esses produtos cadastrados.
 
 ### Executando localmente
 
@@ -233,6 +248,14 @@ Para iniciar em modo de produção:
 ```bash
 npm start
 ```
+
+## Utilização de Inteligência Artificial
+
+Foi utilizado o **Codex** como ferramenta de apoio para acelerar o desenvolvimento, executando tarefas a partir de issues previamente definidas.
+
+A arquitetura, as regras de negócio e os requisitos técnicos foram definidos previamente de forma manual. Após cada execução, foi realizada validação manual para verificar a conformidade das implementações com os requisitos estabelecidos anteriormente.
+
+O código também passou por revisões ao final de cada entrega e uma revisão geral após a conclusão do projeto.
 
 ## Contato
 Site: [thainarapenha.com](https://www.thainarapenha.com/)
